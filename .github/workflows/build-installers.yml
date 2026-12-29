@@ -70,9 +70,14 @@ jobs:
         shell: bash
         run: |
           if [ "${{ matrix.platform }}" = "windows" ]; then
-            printf 'paths=installer/dist/${{ matrix.output_name }}\ninstaller/dist/sparxsolver.json\n' >> "$GITHUB_OUTPUT"
+            {
+              echo 'paths<<EOF'
+              echo "installer/dist/${{ matrix.output_name }}"
+              echo 'installer/dist/sparxsolver.json'
+              echo 'EOF'
+            } >> "$GITHUB_OUTPUT"
           else
-            printf 'paths=installer/dist/${{ matrix.output_name }}\n' >> "$GITHUB_OUTPUT"
+            echo "paths=installer/dist/${{ matrix.output_name }}" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Upload installer artifact

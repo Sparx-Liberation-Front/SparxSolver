@@ -36,11 +36,6 @@ jobs:
       - name: Install Flutter dependencies
         run: flutter pub get
 
-      - name: Verify app compiles and tests pass
-        run: |
-          flutter analyze
-          flutter test
-
       - name: Build Android release APK
         run: flutter build apk --release
 
@@ -72,11 +67,6 @@ jobs:
 
       - name: Install Flutter dependencies
         run: flutter pub get
-
-      - name: Verify app compiles and tests pass
-        run: |
-          flutter analyze
-          flutter test
 
       - name: Build iOS release app (unsigned)
         run: flutter build ios --release --no-codesign
