@@ -1,4 +1,4 @@
-// The extension button opens the local Sparx Solver app page in Chrome's split
+// The extension button opens the local SparxSolver app page in Chrome's split
 // view beside the homework tab (Chrome 155+). If the Split View API is not
 // available, it opens the app in a normal tab next to the homework tab.
 const APP_URL = "http://localhost:3000/";
@@ -94,12 +94,12 @@ async function openSolver(tab: any): Promise<void> {
       return;
     }
   } catch (error) {
-    console.warn("[Sparx Solver] Could not open split view, falling back to a tab:", error);
+    console.warn("[SparxSolver] Could not open split view, falling back to a tab:", error);
   }
 
   await focusOrOpenSolver(existingSolver);
 }
 
 chrome.action.onClicked.addListener(tab => {
-  openSolver(tab).catch(error => console.warn("[Sparx Solver] Open failed:", error));
+  openSolver(tab).catch(error => console.warn("[SparxSolver] Open failed:", error));
 });

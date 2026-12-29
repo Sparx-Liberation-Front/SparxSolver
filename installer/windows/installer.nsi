@@ -5,7 +5,7 @@
 !include "FileFunc.nsh"
 
 !ifndef VERSION
-  !define VERSION "1.0.0"
+  !define VERSION "2.0.0"
 !endif
 !ifndef STAGE
   !error "STAGE define is required (path to staged payload)"
@@ -25,7 +25,7 @@ Icon "${STAGE}\SparxSolver.ico"
 UninstallIcon "${STAGE}\SparxSolver.ico"
 BrandingText "SparxSolver"
 
-VIProductVersion "1.0.0.0"
+VIProductVersion "2.0.0.0"
 VIAddVersionKey "ProductName" "SparxSolver"
 VIAddVersionKey "FileDescription" "SparxSolver Installer"
 VIAddVersionKey "FileVersion" "${VERSION}"
@@ -54,7 +54,7 @@ VIAddVersionKey "LegalCopyright" "Sparx Liberation Front"
 
 Function .onInit
   ; Close an older running instance before replacing files.
-  FindWindow $0 "" "Sparx Solver"
+  FindWindow $0 "" "SparxSolver"
   StrCmp $0 0 done
   MessageBox MB_OK|MB_ICONINFORMATION "SparxSolver is running. Close it before installing." /SD IDOK
 done:
@@ -90,12 +90,16 @@ SectionEnd
 Section "Uninstall"
   ; Stop any running SparxSolver app or browser from this install folder so nothing stays locked.
   DetailPrint "Closing running SparxSolver processes..."
-  nsExec::ExecToLog 'powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-CimInstance Win32_Process | Where-Object { $$_.CommandLine -like \"*$INSTDIR*\" -and $$_.Name -ne \"powershell.exe\" -and $$_.Name -ne \"Un_A.exe\" -and $$_.Name -ne \"Au_.exe\" } | ForEach-Object { Stop-Process -Id $$_.ProcessId -Force -ErrorAction SilentlyContinue }"'
-  Sleep 1500
+  nsExec::ExecToLog 'powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-CimInstance Win32_Process | Where-Object { $$_.CommandLine -like $\"*$INSTDIR*$\" -and $$_.Name -ne $\"powershell.exe$\" -and $$_.Name -ne $\"Un_A.exe$\" -and $$_.Name -ne $\"Au_.exe$\" } | ForEach-Object { Stop-Process -Id $$_.ProcessId -Force -ErrorAction SilentlyContinue }"'
+  Sleep 2000
   Delete "$DESKTOP\SparxSolver.lnk"
   RMDir /r "$SMPROGRAMS\SparxSolver"
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SparxSolver"
   DeleteRegKey HKCU "Software\SparxSolver"
+  RMDir /r "$APPDATA\SparxSolver"
+  RMDir /r "$INSTDIR"
+  ; Retry with PowerShell in case the app was just closing and left locked files.
+  nsExec::ExecToLog 'powershell -NoProfile -ExecutionPolicy Bypass -Command "1..3 | ForEach-Object { Remove-Item -LiteralPath $\"$APPDATA\SparxSolver$\" -Recurse -Force -ErrorAction SilentlyContinue; Remove-Item -LiteralPath $\"$INSTDIR$\" -Recurse -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 700 }"'
   RMDir /r "$APPDATA\SparxSolver"
   RMDir /r "$INSTDIR"
 SectionEnd

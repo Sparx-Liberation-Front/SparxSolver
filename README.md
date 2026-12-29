@@ -1,4 +1,4 @@
-# Sparx Solver
+# SparxSolver
 
 An automated open-source homework assistant for Sparx Maths and Sparx Science. It works with **any AI model**: Google Gemini, OpenAI, Anthropic Claude, OpenRouter, Groq, Mistral, DeepSeek, local Ollama models, and any OpenAI-compatible endpoint.
 
@@ -47,7 +47,7 @@ To build an installer locally on the matching OS: `npm run build:installer` (nee
 
 ### Prerequisites
 
-Before setting up Sparx Solver, ensure you have **Node.js** installed on your system (newer/latest version recommended):
+Before setting up SparxSolver, ensure you have **Node.js** installed on your system (newer/latest version recommended):
 
 - [Download Node.js](https://nodejs.org/en/download)
 
@@ -84,7 +84,7 @@ npm start
 
 ## Choosing a provider
 
-Open the Sparx Solver page at `http://localhost:3000` (the extension button opens it in split view beside your homework tab) or the settings drawer (mobile) and pick a provider:
+Open the SparxSolver page at `http://localhost:3000` (the extension button opens it in split view beside your homework tab) or the settings drawer (mobile) and pick a provider:
 
 | Provider | Default base URL | Default model | API key |
 | --- | --- | --- | --- |
@@ -149,7 +149,7 @@ npm run build:bridge
 
 Then build the Flutter app in `mobile_app/` as usual (`flutter pub get`, `flutter build apk`).
 
-For local desktop testing, `mobile_app` also has Windows and macOS targets: `cd mobile_app && flutter run -d windows` (or `-d macos`). These are for development only and are not built or released by any workflow. Linux desktop is not included because the WebView plugin has no Linux implementation.
+For local desktop testing, `mobile_app` also has a Windows target: `cd mobile_app && flutter run -d windows`. This is for development only and is not built or released by any workflow. Linux and macOS desktop targets are not included because the WebView plugin has no Linux implementation and the macOS target is not maintained here.
 
 ## How to Use
 

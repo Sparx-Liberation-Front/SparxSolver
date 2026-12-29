@@ -9,6 +9,12 @@ set(BINARY_NAME "mobile_app")
 # Explicitly opt in to modern CMake behaviors to avoid warnings with recent
 # versions of CMake.
 cmake_policy(VERSION 3.14...3.25)
+# The flutter_inappwebview Windows plugin uses DEPENDS with add_custom_command(TARGET).
+# It resets its policy version to 3.25, so set the default for CMP0175 too.
+set(CMAKE_POLICY_DEFAULT_CMP0175 OLD CACHE STRING "Silence flutter_inappwebview CMP0175 warning" FORCE)
+if(POLICY CMP0175)
+  cmake_policy(SET CMP0175 OLD)
+endif()
 
 # Define build configuration option.
 get_property(IS_MULTICONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)

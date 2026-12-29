@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mobile_app/main.dart';
+import 'package:mobile_app/state/app_state.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class MockInAppWebViewWidget extends PlatformInAppWebViewWidget {
   MockInAppWebViewWidget(super.params) : super.implementation();
@@ -35,7 +37,12 @@ void main() {
   });
 
   testWidgets('App load test', (WidgetTester tester) async {
-    await tester.pumpWidget(const SparxSolverApp());
+    SharedPreferences.setMockInitialValues({});
+    final state = SparxAppState();
+    await state.load();
+    await tester.pumpWidget(SparxSolverApp(state: state));
     expect(find.text('SparxSolver'), findsOneWidget);
+    expect(find.text('Browser'), findsOneWidget);
+    expect(find.text('Chat'), findsWidgets);
   });
 }

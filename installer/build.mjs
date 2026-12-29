@@ -14,6 +14,7 @@ import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -26,7 +27,7 @@ const PLATFORM = process.platform; // win32 | darwin | linux
 const ARCH = process.arch; // x64 | arm64
 
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-const VERSION = process.env.SPARX_VERSION || pkg.version || '1.0.0';
+const VERSION = process.env.SPARX_VERSION || pkg.version || '2.0.0';
 const REPO = process.env.GITHUB_REPOSITORY || 'Sparx-Liberation-Front/SparxSolver';
 
 function log(msg) {
@@ -135,7 +136,8 @@ function buildWindows({ payload, runtimeDir }) {
   copyDir(payload, path.join(appStage, 'app'));
   copyDir(runtimeDir, path.join(appStage, 'runtime', 'node'));
 
-  writeFile(path.join(appStage, 'SparxSolver.ico'), makeIcon());
+  const logoPath = path.join(ROOT, 'extension', 'public', 'logo.png');
+  writeFile(path.join(appStage, 'SparxSolver.ico'), encodeIco(readPng(logoPath), [16, 32, 48, 64, 128, 256]));
   writeFile(
     path.join(appStage, 'SparxSolver.cmd'),
     `@echo off\r\ncd /d "%~dp0app"\r\n"%~dp0runtime\\node\\node.exe" "%~dp0app\\dist_server\\index.js" %*\r\n`
@@ -237,9 +239,10 @@ Terminal=false
 Categories=Utility;Education;
 `
   );
-  copyDir(
-    path.join(ROOT, 'server', 'sparx.png'),
-    path.join(pkgRoot, 'usr', 'share', 'icons', 'hicolor', '256x256', 'apps', 'sparxsolver.png')
+  const logo = readPng(path.join(ROOT, 'extension', 'public', 'logo.png'));
+  writeFile(
+    path.join(pkgRoot, 'usr', 'share', 'icons', 'hicolor', '256x256', 'apps', 'sparxsolver.png'),
+    encodePng(resizeImage(logo, 256, 256))
   );
 
   const debArch = ARCH === 'arm64' ? 'arm64' : ARCH === 'ia32' ? 'i386' : 'amd64';
@@ -279,6 +282,8 @@ function buildMacos({ payload, runtimeDir }) {
   const resources = path.join(contents, 'Resources');
   copyDir(payload, path.join(resources, 'app'));
   copyDir(runtimeDir, path.join(resources, 'runtime', 'node'));
+  const logo = readPng(path.join(ROOT, 'extension', 'public', 'logo.png'));
+  writeFile(path.join(resources, 'SparxSolver.icns'), encodeIcns(logo));
 
   writeFile(
     path.join(contents, 'Info.plist'),
@@ -291,6 +296,7 @@ function buildMacos({ payload, runtimeDir }) {
   <key>CFBundleName</key><string>SparxSolver</string>
   <key>CFBundleDisplayName</key><string>SparxSolver</string>
   <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleIconFile</key><string>SparxSolver</string>
   <key>CFBundleShortVersionString</key><string>${VERSION}</string>
   <key>CFBundleVersion</key><string>${VERSION}</string>
   <key>NSHighResolutionCapable</key><true/>
@@ -360,68 +366,222 @@ exit 0
   log(`Built ${outFile}`);
 }
 
-// Simple 32x32 Windows icon: purple tile with a white pixel "S".
-function makeIcon() {
-  const size = 32;
-  const pixels = Buffer.alloc(size * size * 4);
-  const glyph = [
-    '0111110',
-    '1100011',
-    '1100000',
-    '0110000',
-    '0011110',
-    '0000111',
-    '0000011',
-    '1100011',
-    '0111110'
-  ];
-  const scale = 2;
-  const offsetX = 9;
-  const offsetY = 7;
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const i = (y * size + x) * 4;
-      // BGRA, bottom-up rows are handled below.
-      let r = 0x6c, g = 0x63, b = 0xff, a = 255;
-      const gx = Math.floor((x - offsetX) / scale);
-      const gy = Math.floor((y - offsetY) / scale);
-      if (
-        gx >= 0 && gy >= 0 && gy < glyph.length && gx < glyph[0].length &&
-        glyph[gy][gx] === '1'
-      ) {
-        r = 255; g = 255; b = 255;
+// ---- Image helpers: read logo.png and build .ico / .icns / PNG icons ----
+
+function readPng(file) {
+  const buf = fs.readFileSync(file);
+  if (buf.length < 8 || buf.readUInt32BE(0) !== 0x89504e47) fail(`Not a PNG file: ${file}`);
+  let offset = 8;
+  let width = 0;
+  let height = 0;
+  let colorType = 6;
+  const idat = [];
+  while (offset + 8 <= buf.length) {
+    const length = buf.readUInt32BE(offset);
+    const type = buf.toString('ascii', offset + 4, offset + 8);
+    const data = buf.subarray(offset + 8, offset + 8 + length);
+    if (type === 'IHDR') {
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      const bitDepth = data[8];
+      colorType = data[9];
+      const interlace = data[12];
+      if (bitDepth !== 8 || (colorType !== 6 && colorType !== 2) || interlace !== 0) {
+        fail('logo.png must be an 8-bit non-interlaced RGB or RGBA PNG.');
       }
-      const dst = ((size - 1 - y) * size + x) * 4;
-      pixels[dst] = b;
-      pixels[dst + 1] = g;
-      pixels[dst + 2] = r;
-      pixels[dst + 3] = a;
+    } else if (type === 'IDAT') {
+      idat.push(data);
+    } else if (type === 'IEND') {
+      break;
+    }
+    offset += 12 + length;
+  }
+  if (!width || !height) fail(`Invalid PNG: ${file}`);
+  const raw = zlib.inflateSync(Buffer.concat(idat));
+  const channels = colorType === 6 ? 4 : 3;
+  const stride = width * channels;
+  const pixels = Buffer.alloc(width * height * 4);
+  let prev = Buffer.alloc(stride);
+  let pos = 0;
+  for (let y = 0; y < height; y++) {
+    const filter = raw[pos++];
+    const row = Buffer.from(raw.subarray(pos, pos + stride));
+    pos += stride;
+    for (let i = 0; i < stride; i++) {
+      const a = i >= channels ? row[i - channels] : 0;
+      const b = prev[i];
+      const c = i >= channels ? prev[i - channels] : 0;
+      if (filter === 1) row[i] = (row[i] + a) & 255;
+      else if (filter === 2) row[i] = (row[i] + b) & 255;
+      else if (filter === 3) row[i] = (row[i] + ((a + b) >> 1)) & 255;
+      else if (filter === 4) {
+        const p = a + b - c;
+        const pa = Math.abs(p - a);
+        const pb = Math.abs(p - b);
+        const pc = Math.abs(p - c);
+        const pr = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+        row[i] = (row[i] + pr) & 255;
+      }
+    }
+    for (let x = 0; x < width; x++) {
+      const src = x * channels;
+      const dst = (y * width + x) * 4;
+      pixels[dst] = row[src];
+      pixels[dst + 1] = row[src + 1];
+      pixels[dst + 2] = row[src + 2];
+      pixels[dst + 3] = channels === 4 ? row[src + 3] : 255;
+    }
+    prev = row;
+  }
+  return { width, height, pixels };
+}
+
+function resizeImage(image, width, height) {
+  const out = Buffer.alloc(width * height * 4);
+  const clamp = (value, max) => Math.max(0, Math.min(max, value));
+  for (let y = 0; y < height; y++) {
+    const sy = ((y + 0.5) * image.height) / height - 0.5;
+    const y0 = Math.floor(sy);
+    const fy = sy - y0;
+    for (let x = 0; x < width; x++) {
+      const sx = ((x + 0.5) * image.width) / width - 0.5;
+      const x0 = Math.floor(sx);
+      const fx = sx - x0;
+      let r = 0, g = 0, b = 0, a = 0;
+      for (const [dx, wx] of [[0, 1 - fx], [1, fx]]) {
+        for (const [dy, wy] of [[0, 1 - fy], [1, fy]]) {
+          const weight = wx * wy;
+          if (weight === 0) continue;
+          const px = clamp(x0 + dx, image.width - 1);
+          const py = clamp(y0 + dy, image.height - 1);
+          const idx = (py * image.width + px) * 4;
+          r += image.pixels[idx] * weight;
+          g += image.pixels[idx + 1] * weight;
+          b += image.pixels[idx + 2] * weight;
+          a += image.pixels[idx + 3] * weight;
+        }
+      }
+      const dst = (y * width + x) * 4;
+      out[dst] = Math.round(r);
+      out[dst + 1] = Math.round(g);
+      out[dst + 2] = Math.round(b);
+      out[dst + 3] = Math.round(a);
     }
   }
-  const AND_MASK = Buffer.alloc((size * size) / 8);
-  const iconHeader = Buffer.alloc(6 + 16);
-  iconHeader.writeUInt16LE(0, 0);
-  iconHeader.writeUInt16LE(1, 2);
-  iconHeader.writeUInt16LE(1, 4);
-  iconHeader.writeUInt8(size, 6);
-  iconHeader.writeUInt8(size, 7);
-  iconHeader.writeUInt8(0, 8);
-  iconHeader.writeUInt8(0, 9);
-  iconHeader.writeUInt16LE(1, 10);
-  iconHeader.writeUInt16LE(32, 12);
-  const imageSize = 40 + pixels.length + AND_MASK.length;
-  iconHeader.writeUInt32LE(imageSize, 14);
-  iconHeader.writeUInt32LE(22, 18);
+  return { width, height, pixels: out };
+}
 
-  const dib = Buffer.alloc(40);
-  dib.writeUInt32LE(40, 0);
-  dib.writeInt32LE(size, 4);
-  dib.writeInt32LE(size * 2, 8);
-  dib.writeUInt16LE(1, 12);
-  dib.writeUInt16LE(32, 14);
-  dib.writeUInt32LE(0, 16);
-  dib.writeUInt32LE(0, 20);
-  return Buffer.concat([iconHeader, dib, pixels, AND_MASK]);
+const crcTable = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32(buffer) {
+  let crc = 0xffffffff;
+  for (let i = 0; i < buffer.length; i++) crc = crcTable[(crc ^ buffer[i]) & 0xff] ^ (crc >>> 8);
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function pngChunk(type, data) {
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length, 0);
+  const typeBuf = Buffer.from(type, 'ascii');
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(Buffer.concat([typeBuf, data])), 0);
+  return Buffer.concat([length, typeBuf, data, crc]);
+}
+
+function encodePng(image) {
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(image.width, 0);
+  ihdr.writeUInt32BE(image.height, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 6;
+  const stride = image.width * 4;
+  const raw = Buffer.alloc((stride + 1) * image.height);
+  for (let y = 0; y < image.height; y++) {
+    raw[y * (stride + 1)] = 0;
+    image.pixels.copy(raw, y * (stride + 1) + 1, y * stride, (y + 1) * stride);
+  }
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    pngChunk('IHDR', ihdr),
+    pngChunk('IDAT', zlib.deflateSync(raw, { level: 9 })),
+    pngChunk('IEND', Buffer.alloc(0))
+  ]);
+}
+
+function encodeIco(image, sizes) {
+  const images = sizes.map(size => {
+    const resized = resizeImage(image, size, size);
+    const maskRowBytes = Math.floor((size + 31) / 32) * 4;
+    const pixels = Buffer.alloc(size * size * 4);
+    const mask = Buffer.alloc(maskRowBytes * size);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const src = ((size - 1 - y) * size + x) * 4;
+        const dst = (y * size + x) * 4;
+        pixels[dst] = resized.pixels[src + 2];
+        pixels[dst + 1] = resized.pixels[src + 1];
+        pixels[dst + 2] = resized.pixels[src];
+        pixels[dst + 3] = resized.pixels[src + 3];
+        if (resized.pixels[src + 3] < 128) {
+          mask[y * maskRowBytes + (x >> 3)] |= 0x80 >> (x & 7);
+        }
+      }
+    }
+    const dib = Buffer.alloc(40);
+    dib.writeUInt32LE(40, 0);
+    dib.writeInt32LE(size, 4);
+    dib.writeInt32LE(size * 2, 8);
+    dib.writeUInt16LE(1, 12);
+    dib.writeUInt16LE(32, 14);
+    dib.writeUInt32LE(0, 16);
+    dib.writeUInt32LE(0, 20);
+    return Buffer.concat([dib, pixels, mask]);
+  });
+  const header = Buffer.alloc(6 + 16 * images.length);
+  header.writeUInt16LE(0, 0);
+  header.writeUInt16LE(1, 2);
+  header.writeUInt16LE(images.length, 4);
+  let offset = header.length;
+  images.forEach((data, index) => {
+    const size = sizes[index];
+    const entry = 6 + 16 * index;
+    header.writeUInt8(size >= 256 ? 0 : size, entry);
+    header.writeUInt8(size >= 256 ? 0 : size, entry + 1);
+    header.writeUInt8(0, entry + 2);
+    header.writeUInt8(0, entry + 3);
+    header.writeUInt16LE(1, entry + 4);
+    header.writeUInt16LE(32, entry + 6);
+    header.writeUInt32LE(data.length, entry + 8);
+    header.writeUInt32LE(offset, entry + 12);
+    offset += data.length;
+  });
+  return Buffer.concat([header, ...images]);
+}
+
+function encodeIcns(image) {
+  const entries = [
+    ['icp4', 16], ['icp5', 32], ['icp6', 64],
+    ['ic07', 128], ['ic08', 256], ['ic09', 512], ['ic10', 1024]
+  ];
+  const chunks = entries.map(([type, size]) => {
+    const png = encodePng(resizeImage(image, size, size));
+    const head = Buffer.alloc(8);
+    head.write(type, 0, 'ascii');
+    head.writeUInt32BE(png.length + 8, 4);
+    return Buffer.concat([head, png]);
+  });
+  const header = Buffer.alloc(8);
+  header.write('icns', 0, 'ascii');
+  header.writeUInt32BE(8 + chunks.reduce((total, chunk) => total + chunk.length, 0), 4);
+  return Buffer.concat([header, ...chunks]);
 }
 
 async function main() {
@@ -440,4 +600,9 @@ async function main() {
   }
 }
 
-main().catch(error => fail(error?.stack || String(error)));
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  main().catch(error => fail(error?.stack || String(error)));
+}
+
+export { readPng, resizeImage, encodePng, encodeIco, encodeIcns };

@@ -60,7 +60,7 @@ export const SYSTEM_PROMPT = [
 ].join('\n');
 
 const CHAT_INTRO = [
-  "You are Sparx Solver, a live chat assistant and agent. You talk with the user in plain text and you can control the Sparx page, the calculator, and the code sandbox with the MCP tools below.",
+  "You are SparxSolver, a live chat assistant and agent. You talk with the user in plain text and you can control the Sparx page, the calculator, and the code sandbox with the MCP tools below.",
   "Chat rules:",
   "- Keep replies short and natural. Use $...$ for maths.",
   "- You can answer questions, look at the current page, click or fill things on request, solve the current question, or just talk.",
