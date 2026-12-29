@@ -1,4 +1,4 @@
-name: Build & Release Installers
+name: Build Installers
 
 on:
   push:
@@ -7,21 +7,34 @@ on:
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        description: Installer version (defaults to package.json version)
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
 
 jobs:
   build:
-    name: Build Installer on ${{ matrix.os }}
+    name: Build installer (${{ matrix.platform }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
-            output_name: sparxsolver-installer-linux
           - os: windows-latest
+            platform: windows
             output_name: sparxsolver-installer-windows.exe
+          - os: ubuntu-latest
+            platform: linux
+            output_name: sparxsolver-installer-linux.deb
           - os: macos-latest
-            output_name: sparxsolver-installer-macos
+            platform: macos
+            output_name: sparxsolver-installer-macos.pkg
 
     steps:
       - name: Checkout repository
@@ -32,35 +45,39 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Install Node Dependencies & Build Bundles
-        run: |
-          npm install
-          npm run build:all
-
-      - name: Install PyInstaller
-        run: |
-          python -m pip install --upgrade pip
-          pip install pyinstaller customtkinter pillow
-
-      - name: Run Build Executable Script
-        run: |
-          python build-installer-exe.py
-
-      - name: Rename installer
+      - name: Install Node dependencies
         shell: bash
         run: |
-          source_file=$(find installer/dist -maxdepth 1 -type f -name 'SparxSolver-Installer*' | head -n 1)
-          test -n "$source_file"
-          cp "$source_file" "${{ matrix.output_name }}"
+          npm install --no-audit --no-fund
+          npm install --prefix extension --no-audit --no-fund
 
-      - name: Upload Installer Artifact
+      - name: Install NSIS (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Test-Path 'C:\Program Files (x86)\NSIS\makensis.exe') -and -not (Test-Path 'C:\Program Files\NSIS\makensis.exe')) {
+            choco install nsis -y --no-progress
+          }
+
+      - name: Build self-contained installer
+        shell: bash
+        env:
+          SPARX_VERSION: ${{ inputs.version }}
+        run: node installer/build.mjs
+
+      - name: Collect artifact files
+        id: files
+        shell: bash
+        run: |
+          if [ "${{ matrix.platform }}" = "windows" ]; then
+            printf 'paths=installer/dist/${{ matrix.output_name }}\ninstaller/dist/sparxsolver.json\n' >> "$GITHUB_OUTPUT"
+          else
+            printf 'paths=installer/dist/${{ matrix.output_name }}\n' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.output_name }}
-          path: ${{ matrix.output_name }}
+          path: ${{ steps.files.outputs.paths }}
           if-no-files-found: error

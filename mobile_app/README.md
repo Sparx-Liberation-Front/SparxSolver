@@ -1,17 +1,20 @@
 # mobile_app
 
-A new Flutter project.
+Flutter WebView build of SparxSolver for Android and iOS.
 
-## Getting Started
+## Desktop testing only
 
-This project is a starting point for a Flutter application.
+Windows desktop targets are included for local development testing only.
+They are not built or released by any GitHub Actions workflow.
 
-A few resources to get you started if this is your first Flutter project:
+```bash
+flutter pub get
+flutter run -d windows
+```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+On Windows, the `flutter_inappwebview_windows` plugin needs NuGet on your PATH
+and WebView2 runtime installed. See https://inappwebview.dev/docs/intro#setup-windows
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Linux desktop is not included because `flutter_inappwebview` has no Linux WebView
+implementation. Use the desktop engine (`npm start` in the repository root) or
+Android/iOS for Linux-based testing.

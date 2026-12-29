@@ -13,6 +13,35 @@ const _panelRaised = Color(0xFF26333E);
 const _accent = Color(0xFF2F9E9A);
 const _accentStrong = Color(0xFF237A78);
 
+class _ProviderPreset {
+  const _ProviderPreset({
+    required this.label,
+    required this.defaultModel,
+    required this.baseUrl,
+    required this.requiresKey,
+    required this.keyPlaceholder,
+  });
+
+  final String label;
+  final String defaultModel;
+  final String baseUrl;
+  final bool requiresKey;
+  final String keyPlaceholder;
+}
+
+// Keep these presets in sync with src/engine/settings.ts
+const Map<String, _ProviderPreset> _providerPresets = {
+  'gemini': _ProviderPreset(label: 'Google Gemini', defaultModel: 'gemini-4-hydrogen', baseUrl: 'https://generativelanguage.googleapis.com/v1beta', requiresKey: true, keyPlaceholder: 'AIza... (one key per line)'),
+  'openai': _ProviderPreset(label: 'OpenAI', defaultModel: 'gpt-6.2-sol', baseUrl: 'https://api.openai.com/v1', requiresKey: true, keyPlaceholder: 'sk-... (one key per line)'),
+  'anthropic': _ProviderPreset(label: 'Anthropic Claude', defaultModel: 'claude-sonnet-5-6', baseUrl: 'https://api.anthropic.com/v1', requiresKey: true, keyPlaceholder: 'sk-ant-... (one key per line)'),
+  'openrouter': _ProviderPreset(label: 'OpenRouter', defaultModel: 'openrouter/free', baseUrl: 'https://openrouter.ai/api/v1', requiresKey: true, keyPlaceholder: 'sk-or-... (one key per line)'),
+  'groq': _ProviderPreset(label: 'Groq', defaultModel: 'llama-3.3-70b-versatile', baseUrl: 'https://api.groq.com/openai/v1', requiresKey: true, keyPlaceholder: 'gsk_... (one key per line)'),
+  'mistral': _ProviderPreset(label: 'Mistral AI', defaultModel: 'mistral-large-latest', baseUrl: 'https://api.mistral.ai/v1', requiresKey: true, keyPlaceholder: 'API key (one per line)'),
+  'deepseek': _ProviderPreset(label: 'DeepSeek', defaultModel: 'deepseek-flash', baseUrl: 'https://api.deepseek.com', requiresKey: true, keyPlaceholder: 'sk-... (one key per line)'),
+  'ollama': _ProviderPreset(label: 'Ollama (local)', defaultModel: 'qwen3', baseUrl: 'http://localhost:11434/v1', requiresKey: false, keyPlaceholder: 'Not needed for Ollama'),
+  'custom': _ProviderPreset(label: 'Custom (OpenAI-compatible)', defaultModel: '', baseUrl: '', requiresKey: false, keyPlaceholder: 'API key (if required)'),
+};
+
 class MathMarkup extends StatelessWidget {
   const MathMarkup(this.value, {super.key, this.fontSize = 14, this.color = _ink});
 
@@ -100,16 +129,20 @@ class SparxBrowserScreen extends StatefulWidget {
 class _SparxBrowserScreenState extends State<SparxBrowserScreen> {
   InAppWebViewController? _webViewController;
   final TextEditingController _apiKeyController = TextEditingController();
+  final TextEditingController _modelController = TextEditingController();
+  final TextEditingController _baseUrlController = TextEditingController();
   final List<String> _logs = [];
   final List<Map<String, dynamic>> _bookworks = [];
   bool _isAutomationRunning = false;
   String _statusText = 'Idle';
   String _statusLevel = 'info';
   bool _showApiKeys = false;
+  bool _debugMode = false;
+  String _provider = 'openrouter';
   final Map<String, double> _settings = {
-    'minDelaySeconds': 2,
-    'maxDelaySeconds': 20,
-    'requestTimeoutSeconds': 45,
+    'minDelaySeconds': 30,
+    'maxDelaySeconds': 180,
+    'requestTimeoutSeconds': 60,
     'retryDelaySeconds': 2,
     'maxRequestAttempts': 3,
   };
@@ -117,18 +150,42 @@ class _SparxBrowserScreenState extends State<SparxBrowserScreen> {
   @override
   void initState() {
     super.initState();
-    _loadSavedApiKeys();
+    _loadSavedConfig();
   }
 
-  Future<void> _loadSavedApiKeys() async {
+  Future<void> _loadSavedConfig() async {
     final prefs = await SharedPreferences.getInstance();
-    final keys = prefs.getString('api_keys') ?? '';
+    String provider = 'openrouter';
+    String model = '';
+    String baseUrl = '';
+    String keys = prefs.getString('api_keys') ?? '';
+
+    final savedProvider = prefs.getString('provider_config');
+    if (savedProvider != null) {
+      final decoded = jsonDecode(savedProvider) as Map<String, dynamic>;
+      provider = decoded['provider']?.toString() ?? 'openrouter';
+      model = decoded['model']?.toString() ?? '';
+      baseUrl = decoded['baseUrl']?.toString() ?? '';
+      final savedKeys = decoded['apiKeys'];
+      if (savedKeys is List) keys = savedKeys.map((e) => e.toString()).join('\n');
+      if (savedKeys is String) keys = savedKeys;
+    } else if (keys.isNotEmpty) {
+      // Legacy builds stored Gemini-only keys without a provider.
+      provider = 'gemini';
+    }
+    if (!_providerPresets.containsKey(provider)) provider = 'openrouter';
+    final preset = _providerPresets[provider]!;
+
     final savedSettings = prefs.getString('ai_settings');
     final savedBookworks = prefs.getString('bookworks');
     if (savedSettings != null) {
       final decoded = jsonDecode(savedSettings) as Map<String, dynamic>;
       decoded.forEach((key, value) {
-        if (_settings.containsKey(key)) _settings[key] = (value as num).toDouble();
+        if (key == 'debugMode') {
+          _debugMode = value == true;
+        } else if (_settings.containsKey(key) && value is num) {
+          _settings[key] = value.toDouble();
+        }
       });
     }
     if (savedBookworks != null) {
@@ -136,22 +193,36 @@ class _SparxBrowserScreenState extends State<SparxBrowserScreen> {
       _bookworks.addAll(decoded.map((item) => Map<String, dynamic>.from(item as Map)));
     }
     setState(() {
+      _provider = provider;
       _apiKeyController.text = keys;
+      _modelController.text = model.isNotEmpty ? model : preset.defaultModel;
+      _baseUrlController.text = baseUrl.isNotEmpty ? baseUrl : preset.baseUrl;
     });
   }
 
-  Future<void> _saveApiKeys(String keys) async {
+  Future<void> _saveProviderConfig(String model, String baseUrl, String keys) async {
     final prefs = await SharedPreferences.getInstance();
+    final keysList = keys.split('\n').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
     await prefs.setString('api_keys', keys);
+    await prefs.setString('provider_config', jsonEncode({
+      'provider': _provider,
+      'model': model,
+      'baseUrl': baseUrl,
+      'apiKeys': keysList,
+    }));
   }
 
   Future<void> _saveMobileState() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('ai_settings', jsonEncode(_settings));
+    await prefs.setString('ai_settings', jsonEncode(_settingsPayload()));
     await prefs.setString('bookworks', jsonEncode(_bookworks));
   }
 
-  Map<String, dynamic> _settingsPayload() => _settings.map((key, value) => MapEntry(key, value.round()));
+  Map<String, dynamic> _settingsPayload() {
+    final Map<String, dynamic> payload = _settings.map((key, value) => MapEntry(key, value.round()));
+    payload['debugMode'] = _debugMode;
+    return payload;
+  }
 
   void _addLog(String text, String level) {
     final time = DateTime.now().toString().split(' ')[1].substring(0, 8);
@@ -161,24 +232,48 @@ class _SparxBrowserScreenState extends State<SparxBrowserScreen> {
   }
 
   void _toggleAutomation() async {
+    final model = _modelController.text.trim();
+    final baseUrl = _baseUrlController.text.trim();
     final rawKeys = _apiKeyController.text.trim();
-    if (rawKeys.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter at least one Gemini API Key!')),
-      );
-      return;
+    final keysList = rawKeys.split('\n').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+    final preset = _providerPresets[_provider]!;
+
+    if (!_isAutomationRunning) {
+      if (model.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please enter a model name!')),
+        );
+        return;
+      }
+      if (baseUrl.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please enter the provider base URL!')),
+        );
+        return;
+      }
+      if (preset.requiresKey && keysList.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Please enter at least one API key for ${preset.label}!')),
+        );
+        return;
+      }
     }
 
-    final keysList = rawKeys.split('\n').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
-    await _saveApiKeys(rawKeys);
+    await _saveProviderConfig(model, baseUrl, rawKeys);
 
     if (_isAutomationRunning) {
       await _webViewController?.evaluateJavascript(source: "SparxEngine.stopAutomation();");
       setState(() => _isAutomationRunning = false);
     } else {
-      final jsonKeys = jsonEncode(keysList);
+      final providerConfig = jsonEncode({
+        'provider': _provider,
+        'model': model,
+        'baseUrl': baseUrl,
+        'apiKeys': keysList,
+        'sendScreenshots': false,
+      });
       final jsonSettings = jsonEncode(_settingsPayload());
-      await _webViewController?.evaluateJavascript(source: "SparxEngine.startAutomation($jsonKeys, $jsonSettings);");
+      await _webViewController?.evaluateJavascript(source: "SparxEngine.startAutomation($providerConfig, $jsonSettings);");
       setState(() => _isAutomationRunning = true);
     }
   }
@@ -261,6 +356,8 @@ class _SparxBrowserScreenState extends State<SparxBrowserScreen> {
   @override
   void dispose() {
     _apiKeyController.dispose();
+    _modelController.dispose();
+    _baseUrlController.dispose();
     super.dispose();
   }
 
@@ -389,19 +486,73 @@ class _SparxBrowserScreenState extends State<SparxBrowserScreen> {
             children: [
               const Text('AI Settings', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
               const SizedBox(height: 6),
-              const Text('Enter one or more API keys (one per line):', style: TextStyle(fontSize: 12, color: Colors.grey)),
+              const Text('Pick a provider and model. Ollama and custom OpenAI-compatible endpoints work too.', style: TextStyle(fontSize: 12, color: Colors.grey)),
               const SizedBox(height: 12),
+              InputDecorator(
+                decoration: const InputDecoration(
+                  border: OutlineInputBorder(),
+                  labelText: 'Provider',
+                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    value: _provider,
+                    isDense: true,
+                    isExpanded: true,
+                    dropdownColor: _panelRaised,
+                    style: const TextStyle(fontSize: 13, color: _ink),
+                    items: _providerPresets.entries
+                        .map((entry) => DropdownMenuItem<String>(value: entry.key, child: Text(entry.value.label)))
+                        .toList(),
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setState(() {
+                        _provider = value;
+                        final preset = _providerPresets[value]!;
+                        _modelController.text = preset.defaultModel;
+                        _baseUrlController.text = preset.baseUrl;
+                      });
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _modelController,
+                style: const TextStyle(fontSize: 12, fontFamily: 'monospace', color: _ink),
+                decoration: InputDecoration(
+                  border: const OutlineInputBorder(),
+                  labelText: 'Model',
+                  hintText: _providerPresets[_provider]!.defaultModel,
+                  fillColor: _background,
+                  filled: true,
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _baseUrlController,
+                style: const TextStyle(fontSize: 12, fontFamily: 'monospace', color: _ink),
+                decoration: InputDecoration(
+                  border: const OutlineInputBorder(),
+                  labelText: 'Base URL',
+                  hintText: _providerPresets[_provider]!.baseUrl,
+                  fillColor: _background,
+                  filled: true,
+                ),
+              ),
+              const SizedBox(height: 10),
               TextField(
                 controller: _apiKeyController,
                 maxLines: _showApiKeys ? 4 : 1,
                 obscureText: !_showApiKeys,
                 style: const TextStyle(fontSize: 12, fontFamily: 'monospace', color: _ink),
-                decoration: const InputDecoration(
-                  border: OutlineInputBorder(),
-                  hintText: 'AIzaSy...',
+                decoration: InputDecoration(
+                  border: const OutlineInputBorder(),
+                  labelText: 'API keys',
+                  hintText: _providerPresets[_provider]!.keyPlaceholder,
                   fillColor: _background,
                   filled: true,
-                  suffixIcon: Icon(Icons.key),
+                  suffixIcon: const Icon(Icons.key),
                 ),
               ),
               CheckboxListTile(
@@ -413,9 +564,18 @@ class _SparxBrowserScreenState extends State<SparxBrowserScreen> {
               const Divider(),
               _settingField('Minimum thinking delay (seconds)', 'minDelaySeconds'),
               _settingField('Maximum thinking delay (seconds)', 'maxDelaySeconds'),
-              _settingField('Gemini request timeout (seconds)', 'requestTimeoutSeconds'),
+              _settingField('Request timeout (seconds)', 'requestTimeoutSeconds'),
               _settingField('Wait between retries (seconds)', 'retryDelaySeconds'),
-              _settingField('Maximum request attempts', 'maxRequestAttempts'),
+              _settingField('Full fallback rounds (all providers, keys, models)', 'maxRequestAttempts'),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Debug mode (short waits)', style: TextStyle(fontSize: 12)),
+                value: _debugMode,
+                onChanged: (value) {
+                  setState(() => _debugMode = value ?? false);
+                  _saveMobileState();
+                },
+              ),
               const SizedBox(height: 20),
               ElevatedButton.icon(
                 onPressed: _toggleAutomation,

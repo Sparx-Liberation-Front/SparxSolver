@@ -6,8 +6,7 @@
   "permissions": [
     "storage",
     "tabs",
-    "activeTab",
-    "sidePanel"
+    "activeTab"
   ],
 
   "host_permissions": [
@@ -21,24 +20,9 @@
     }
   },
 
-  "side_panel": {
-    "default_path": "sidepanel.html"
-  },
-
   "icons": {
     "400": "logo.png"
   },
-
-  "content_scripts": [
-    {
-      "matches": [
-        "https://maths.sparx-learning.com/*"
-      ],
-      "js": [
-        "content.js"
-      ]
-    }
-  ],
 
   "background": {
     "service_worker": "background.js"

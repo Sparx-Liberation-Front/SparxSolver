@@ -6,8 +6,7 @@ export default defineConfig({
     outDir: "dist",
     rollupOptions: {
       input: {
-        background: path.resolve(__dirname, "src/background.ts"),
-        content: path.resolve(__dirname, "src/content.ts")
+        background: path.resolve(__dirname, "src/background.ts")
       },
       output: {
         entryFileNames: "[name].js"

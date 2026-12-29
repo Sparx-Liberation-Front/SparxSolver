@@ -47,60 +47,11 @@ env:
 
 jobs:
   desktop:
-    name: Build desktop installer (${{ matrix.platform }})
+    name: Build desktop installers
     if: inputs.platforms == 'all' || inputs.platforms == 'desktop'
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: windows
-            os: windows-latest
-            output_name: sparxsolver-installer-windows.exe
-          - platform: linux
-            os: ubuntu-latest
-            output_name: sparxsolver-installer-linux
-          - platform: macos
-            os: macos-latest
-            output_name: sparxsolver-installer-macos
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Install dependencies and build bundles
-        shell: bash
-        run: |
-          npm install
-          npm run build:all
-          python -m pip install --upgrade pip
-          python -m pip install pyinstaller customtkinter pillow
-
-      - name: Build installer
-        run: python build-installer-exe.py
-
-      - name: Rename installer
-        shell: bash
-        run: |
-          source_file=$(find installer/dist -maxdepth 1 -type f -name 'SparxSolver-Installer*' | head -n 1)
-          test -n "$source_file"
-          cp "$source_file" "${{ matrix.output_name }}"
-
-      - name: Upload desktop artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.output_name }}
-          path: ${{ matrix.output_name }}
-          if-no-files-found: error
+    uses: ./.github/workflows/build-installers.yml
+    with:
+      version: ${{ inputs.version }}
 
   android:
     name: Build Android APK
@@ -206,8 +157,8 @@ jobs:
         run: |
           set -euo pipefail
           case "${{ inputs.platforms }}" in
-            all) test -f release-assets/sparxsolver-installer-windows.exe; test -f release-assets/sparxsolver-installer-linux; test -f release-assets/sparxsolver-installer-macos; test -f release-assets/sparxsolver-installer-android.apk; test -f release-assets/sparxsolver-installer-ios.ipa ;;
-            desktop) test -f release-assets/sparxsolver-installer-windows.exe; test -f release-assets/sparxsolver-installer-linux; test -f release-assets/sparxsolver-installer-macos ;;
+            all) test -f release-assets/sparxsolver-installer-windows.exe; test -f release-assets/sparxsolver-installer-linux.deb; test -f release-assets/sparxsolver-installer-macos.pkg; test -f release-assets/sparxsolver-installer-android.apk; test -f release-assets/sparxsolver-installer-ios.ipa ;;
+            desktop) test -f release-assets/sparxsolver-installer-windows.exe; test -f release-assets/sparxsolver-installer-linux.deb; test -f release-assets/sparxsolver-installer-macos.pkg ;;
             mobile) test -f release-assets/sparxsolver-installer-android.apk; test -f release-assets/sparxsolver-installer-ios.ipa ;;
             android) test -f release-assets/sparxsolver-installer-android.apk ;;
             ios) test -f release-assets/sparxsolver-installer-ios.ipa ;;

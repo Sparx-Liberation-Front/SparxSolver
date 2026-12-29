@@ -1,287 +1,153 @@
 <!DOCTYPE html>
-
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sparx Solver - Welcome</title>
-  <style>
-    * {
-      box-sizing: border-box;
-      font-family: Inter, "Segoe UI", Arial, sans-serif;
-    }
-
-    body {
-      margin: 0;
-      min-height: 100vh;
-      background: linear-gradient(135deg, #4f46e5, #7c3aed);
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      color: #111827;
-      padding: 30px;
-    }
-
-    .container {
-      width: 90%;
-      max-width: 700px;
-      background: white;
-      border-radius: 20px;
-      padding: 40px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
-      text-align: center;
-    }
-
-    .logo {
-      width: 90px;
-      height: 90px;
-      border-radius: 22px;
-      object-fit: cover;
-      margin: 0 auto 20px;
-    }
-
-    h1 {
-      margin: 0;
-      font-size: 32px;
-      color: #111827;
-    }
-
-    .subtitle {
-      color: #6b7280;
-      margin-top: 10px;
-      font-size: 16px;
-    }
-
-    .section-title {
-      margin-top: 35px;
-      margin-bottom: 15px;
-      text-align: left;
-      font-size: 20px;
-    }
-
-    .steps {
-      margin-top: 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 18px;
-      text-align: left;
-    }
-
-    .step {
-      display: flex;
-      align-items: flex-start;
-      gap: 15px;
-      background: #f9fafb;
-      padding: 18px;
-      border-radius: 14px;
-      border: 1px solid #e5e7eb;
-    }
-
-    .number {
-      min-width: 36px;
-      height: 36px;
-      background: #4f46e5;
-      color: white;
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: bold;
-    }
-
-    .step h3 {
-      margin: 0 0 5px;
-      font-size: 17px;
-    }
-
-    .step p {
-      margin: 0;
-      color: #6b7280;
-      line-height: 1.5;
-      font-size: 14px;
-    }
-
-    .info {
-      margin-top: 25px;
-      padding: 18px;
-      background: #eef2ff;
-      border: 1px solid #c7d2fe;
-      border-radius: 14px;
-      text-align: left;
-      color: #3730a3;
-    }
-
-    .warning {
-      margin-top: 25px;
-      padding: 18px;
-      background: #fff7ed;
-      border: 1px solid #fdba74;
-      border-radius: 14px;
-      text-align: left;
-      color: #9a3412;
-    }
-
-    .warning h3,
-    .info h3 {
-      margin: 0 0 8px;
-      font-size: 16px;
-    }
-
-    .warning p,
-    .info p {
-      margin: 0;
-      line-height: 1.5;
-      font-size: 14px;
-    }
-
-    .button-container {
-      display: flex;
-      gap: 15px;
-      justify-content: center;
-      margin-top: 30px;
-    }
-
-    .button {
-      display: inline-block;
-      padding: 14px 28px;
-      background: #4f46e5;
-      color: white;
-      text-decoration: none;
-      border-radius: 12px;
-      font-weight: 600;
-      transition: 0.2s;
-    }
-
-    .button:hover {
-      background: #4338ca;
-      transform: translateY(-2px);
-    }
-
-    .button.green {
-      background: #1c9a8f;
-    }
-
-    .button.green:hover {
-      background: #168178;
-    }
-
-    .note {
-      margin-top: 25px;
-      font-size: 13px;
-      color: #9ca3af;
-    }
-
-    a {
-      color: #4f46e5;
-      font-weight: 600;
-    }
-  </style>
+  <title>Sparx Solver</title>
+  <link rel="stylesheet" href="/katex/katex.min.css">
+  <link rel="stylesheet" href="chat.css">
+  <script src="/katex/katex.min.js"></script>
+  <script src="/katex/auto-render.min.js"></script>
 </head>
-
 <body>
-  <div class="container">
-    <img class="logo" src="sparx.png">
+  <div class="page">
+    <header class="app-header">
+      <div class="brand">
+        <img class="logo" src="sparx.png" alt="Sparx Solver">
+        <div>
+          <h1>Sparx Solver</h1>
+          <p>Live agent chat &amp; autopilot</p>
+        </div>
+      </div>
+      <div class="header-links">
+        <a class="link-button" href="https://maths.sparx-learning.com/student" target="_blank" rel="noopener">Open Sparx Maths</a>
+        <a class="link-button green" href="https://science.sparx-learning.com" target="_blank" rel="noopener">Open Sparx Science</a>
+      </div>
+    </header>
 
-<h1>Welcome to Sparx Solver</h1>
-<p class="subtitle">
-  A browser extension that helps automate Sparx Maths and Sparx Science tasks directly inside Chromium.
-</p>
+    <main class="layout">
+      <div class="main-column">
+        <section class="card chat-card">
+          <div class="toolbar">
+            <div id="statusIndicator" class="status-info">Status: Idle</div>
+            <div class="mode-switch">
+              <button id="modeChat" class="mode-button active" type="button">Chat</button>
+              <button id="modeAuto" class="mode-button" type="button">Autopilot</button>
+            </div>
+          </div>
 
-<div class="info">
-  <h3>How the extension works</h3>
-  <p>
-    Sparx Solver runs as a Chrome extension inside this browser. After you open
-    your Sparx Maths or Sparx Science homework, the extension can read the current question,
-    collect the required information, and run the automation process from the
-    browser itself. Your login session stays inside this Chromium profile, so
-    you do not need to log in every time.
-  </p>
-</div>
+          <div id="chatLog" class="chat-log">
+            <div class="msg system">Ask the agent anything, or tell it to go autopilot. Tool calls appear here live.</div>
+          </div>
+          <div id="typingIndicator" class="typing" hidden>Agent is working...</div>
 
-<div class="warning">
-  <h3>⚠️ Important: Chromium Account Notice</h3>
-  <p>
-    If Chromium asks you to <b>"Sign in to Chromium"</b>, do not sign in.
-    Choose <b>"Use Chromium without an account"</b> instead. This keeps the
-    Chromium profile separate and avoids connecting it to a personal Google
-    account.
-  </p>
-</div>
+          <form id="chatForm" class="composer">
+            <textarea id="chatInput" rows="3" placeholder="Message the agent... (try: go autopilot, solve this question, explain step 2)"></textarea>
+            <button id="sendChat" type="submit">Send</button>
+          </form>
+          <div class="chat-actions">
+            <button id="resetChat" type="button" class="small-button secondary-button">Clear chat</button>
+          </div>
+        </section>
 
-<h2 class="section-title">First-time setup</h2>
+        <section class="card">
+          <div class="card-heading">
+            <h2>Bookwork</h2>
+            <div class="bookwork-actions">
+              <button id="exportMarkdown" class="mini-button" type="button" title="Download bookwork as Markdown">MD</button>
+              <button id="exportHtml" class="mini-button" type="button" title="Download bookwork as HTML">HTML</button>
+              <button id="clearAllBw" class="mini-button danger" type="button">Clear All</button>
+            </div>
+          </div>
+          <div id="bookwork" class="bookwork-list">No bookwork detected yet.</div>
+        </section>
+      </div>
 
-<div class="steps">
+      <aside class="sidebar">
+        <section class="card">
+          <details class="settings-menu" open>
+            <summary>AI Settings</summary>
+            <label class="field-label" for="provider">Provider</label>
+            <select id="provider"></select>
+            <div id="linkedProviders" class="provider-chips"></div>
 
-  <div class="step">
-    <div class="number">1</div>
-    <div>
-      <h3>Enable Developer Mode</h3>
-      <p>
-        Open <b>chrome://extensions</b> in a new Chromium tab (copy and paste the address into the top bar). Turn on the <b>Developer mode</b> switch in the top-right corner. This allows Chromium to load the Sparx Solver extension.
-      </p>
-    </div>
+            <label class="field-label" for="apiKeys">API keys for this provider</label>
+            <textarea id="apiKeys" class="censored" placeholder="One API key per line" rows="3"></textarea>
+            <label class="checkbox-label"><input type="checkbox" id="toggleKeys"> Show API keys</label>
+            <p class="settings-help">Keys are saved per provider on this device. Switching providers keeps each key, so you do not need to re-enter them. Every saved provider joins the fallback rotation: on a rate limit the agent switches key and model together, then moves to the next saved provider when all key and model pairs fail.</p>
+
+            <div class="settings-grid">
+              <label>Base URL<input id="baseUrl" type="text" placeholder="Provider default"></label>
+              <label>Primary model (auto-filled)<input id="model" type="text" placeholder="Model name"></label>
+            </div>
+
+            <div class="model-picker">
+              <div class="model-picker-head">
+                <span class="field-label">Models to use (tick to select)</span>
+                <button id="loadModels" class="mini-button" type="button">Refresh</button>
+              </div>
+              <div class="model-filter-row">
+                <input id="modelSearch" type="text" placeholder="Search models...">
+                <select id="modelPriceFilter" title="Filter by price">
+                  <option value="all">All models</option>
+                  <option value="free">Free only</option>
+                  <option value="paid">Paid only</option>
+                </select>
+              </div>
+              <div id="modelsStatus" class="settings-help">Loading models...</div>
+              <div id="modelList" class="model-list"></div>
+              <p class="settings-help">The first ticked model is used first; the rest are fallbacks. The agent rotates through every key and ticked model pair so each gets a turn, and uses all saved providers as extra fallbacks. Tags show power, quota use, and if the model fits Sparx (needs Vision and Tools).</p>
+            </div>
+
+            <label class="checkbox-label"><input type="checkbox" id="sendScreenshots" checked> Send screenshots to the model</label>
+
+            <div class="settings-grid">
+              <label>Minimum thinking delay (s)<input id="minDelaySeconds" type="number" min="0" max="300" step="1"></label>
+              <label>Maximum thinking delay (s)<input id="maxDelaySeconds" type="number" min="0" max="300" step="1"></label>
+              <label>Request timeout (s)<input id="requestTimeoutSeconds" type="number" min="10" max="300" step="1"></label>
+              <label>Retry wait (s)<input id="retryDelaySeconds" type="number" min="0" max="60" step="1"></label>
+              <label>Full fallback rounds<input id="maxRequestAttempts" type="number" min="1" max="10" step="1"></label>
+            </div>
+            <label class="checkbox-label"><input type="checkbox" id="debugMode"> Debug mode (short waits, for testing)</label>
+            <p class="settings-help">The agent asks for 30+ second human waits by default (1-2 minutes is the sweet spot). Debug mode shortens the wait to a few seconds. One round tries every provider, key, and model once before the agent retries.</p>
+            <button id="saveSettings" type="button">Save AI Settings</button>
+            <span id="settingsSaved" class="settings-saved" aria-live="polite"></span>
+          </details>
+        </section>
+
+        <section class="card">
+          <details class="settings-menu" open>
+            <summary>How to use</summary>
+            <ul class="help-list">
+              <li><b>Chat mode:</b> ask the agent anything, or tell it what to do on the Sparx page. It can read the page, click, fill, use the calculator and graph tools, and run code.</li>
+              <li><b>Autopilot:</b> press <b>Autopilot</b>, or type "go autopilot" in chat. The agent keeps solving questions until you stop it or tell it to stop. You can add preferences in chat, for example "go autopilot, be quick".</li>
+              <li><b>Live tool calls:</b> every click, fill, calculator use, graph, and sandbox run appears in the chat as it happens. Each call is one compact row; click it to expand a table with the tool, clicked element, Data AI ID, selector, and result.</li>
+              <li><b>Waits:</b> the agent asks for 30+ second human thinking waits (1-2 minutes is the sweet spot). Turn on <b>Debug mode</b> to make waits a few seconds while testing.</li>
+              <li><b>Settings:</b> pick a provider and model, paste your API keys, and press Save. Ollama and custom OpenAI-compatible endpoints work too. Saved providers, all their keys, and all ticked models rotate as fallbacks automatically.</li>
+              <li><b>Bookwork:</b> answers save automatically. Click an entry to view working and add notes; export as MD or HTML.</li>
+              <li>Open your Sparx Maths or Science homework in another tab first, then click the extension button. It opens this page in split view beside the homework tab (Chrome 155+), with the homework on the left and the solver on the right.</li>
+            </ul>
+          </details>
+        </section>
+
+        <section class="card">
+          <details class="settings-menu">
+            <summary>First-time setup</summary>
+            <ol class="setup-steps">
+              <li>Open <b>chrome://extensions</b> in Chromium and turn on <b>Developer mode</b>.</li>
+              <li>Log in to Sparx Maths or Sparx Science in this browser profile.</li>
+              <li>Open the homework task you want to work on.</li>
+              <li>Click the Sparx Solver extension icon. It pairs this page with the homework tab in split view (or opens it in a new tab on older Chrome versions).</li>
+              <li>Pick a provider and model, paste your API keys, then press <b>Save AI Settings</b>.</li>
+              <li>Chat with the agent or press <b>Autopilot</b>.</li>
+            </ol>
+            <p class="settings-help"><b>Important:</b> if Chromium asks you to "Sign in to Chromium", do not sign in. Choose "Use Chromium without an account" instead. This keeps the browser profile separate from a personal Google account.</p>
+          </details>
+        </section>
+      </aside>
+    </main>
   </div>
 
-  <div class="step">
-    <div class="number">2</div>
-    <div>
-      <h3>Login to Sparx Maths or Sparx Science</h3>
-      <p>
-        Open Sparx Maths or Sparx Science and sign in using your school account. Your login
-        session will be saved so you do not have to repeat this every time.
-      </p>
-    </div>
-  </div>
-
-  <div class="step">
-    <div class="number">3</div>
-    <div>
-      <h3>Open your homework</h3>
-      <p>
-        Go to the homework section and open the task you want to work on.
-        Make sure you are on a page containing a question.
-      </p>
-    </div>
-  </div>
-
-  <div class="step">
-    <div class="number">4</div>
-    <div>
-      <h3>Open Sparx Solver</h3>
-      <p>
-        Click the Sparx Solver extension icon at the top of Chromium.
-        It should appear using the Sparx Solver logo.
-      </p>
-    </div>
-  </div>
-
-  <div class="step">
-    <div class="number">5</div>
-    <div>
-      <h3>Start the assistant</h3>
-      <p>
-        Use the extension panel to start automation. The assistant will then
-        run while keeping the browser open.
-      </p>
-    </div>
-  </div>
-
-</div>
-
-<div class="button-container">
-  <a class="button" href="https://maths.sparx-learning.com/student" target="_blank">
-    Open Sparx Maths
-  </a>
-
-  <a class="button green" href="https://science.sparx-learning.com" target="_blank">
-    Open Sparx Science
-  </a>
-</div>
-
-<p class="note">
-  Make sure the extension is enabled and you are logged into Sparx Maths or Sparx Science before starting.
-</p>
-
-  </div>
+  <script src="chat.js"></script>
 </body>
 </html>
