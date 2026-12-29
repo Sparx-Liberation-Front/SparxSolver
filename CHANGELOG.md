@@ -51,6 +51,7 @@ Changes since v1.1.1.
 
 ## BUGFIXES:
 
+- [MOBILE] Fixed Android release build by updating Android Gradle Plugin from 9.1.0 to 9.1.1 and Gradle from 9.3.1 to 9.5.0.
 - [MOBILE] Fixed Windows build error `A value of type 'bool' can't be assigned to a variable of type 'int'` in `_settingsPayload`.
 - [MOBILE] Fixed API keys that could not be entered on multiple lines.
 - [MOBILE] Fixed page refresh/reset when switching tabs by keeping all pages in an `IndexedStack`.
