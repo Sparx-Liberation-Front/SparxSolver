@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-android:
     name: Build Android APK
@@ -51,6 +55,8 @@ jobs:
 
   build-ios:
     name: Build iOS App
+    # Run unsigned iOS builds on manual dispatch only to reduce macOS queue pressure.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     defaults:
       run:
